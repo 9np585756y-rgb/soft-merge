@@ -1,21 +1,7 @@
-<!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f6f4ed"><title>SOFT MERGE — Ver.0.1</title><link rel="stylesheet" href="style.css?v=01"></head>
-<body>
-<header><div class="brand"><span class="brand-mark"><i></i><i></i></span><div>SOFT <b>MERGE</b><small>Ver.0.1</small></div></div><nav><button id="sound" aria-label="効果音を切り替える" title="効果音">♪ ON</button><button id="reset" aria-label="リスタート">↻</button></nav></header>
-<main>
-<section class="cabinet">
-<div class="scores"><div><label>SCORE</label><strong id="score">0</strong></div><div><label>BEST</label><strong id="best">0</strong></div><div><label>MAX</label><strong id="max">2</strong></div></div>
-<div class="boardwrap" id="boardwrap"><canvas id="board" width="360" height="570" aria-label="ブロックの発射と合体の盤面。引っ張って放すか、盤面を狙って発射"></canvas><div class="toast" id="toast" aria-live="polite"></div><div id="warning" class="warning" hidden>あふれそう！<span id="dangerProgress"></span></div></div>
-<div class="selector"><div class="select-label"><span>ブロックを選ぶ</span><small id="ready">発射できます</small></div><div id="choices" class="choices" aria-label="発射ブロック候補"></div></div>
-<div class="controls"><button id="left" aria-label="発射位置を左に移動">◀</button><input id="position" aria-label="発射位置" type="range" min="0" max="100" value="50"><button id="right" aria-label="発射位置を右に移動">▶</button><button id="fire" class="fire">発射</button></div>
-<div class="instructions"><span>引いて放す</span><span>・</span><span>盤面をタップして狙う</span><span>・</span><span>同じ数字で合体</span></div>
-</section>
-<section class="details">
-<div class="info"><h1>合体して、もっと大きく。</h1><p>ぷにっと弾む四角を、狙って積み上げよう。</p><div class="demo"><span class="sq a">4</span><span class="plus">+</span><span class="sq a">4</span><span class="plus">→</span><span class="sq b">8</span></div>
-<dl><dt>狙う</dt><dd>発射台のブロックを逆方向に引いて放すか、盤面を直接タップ。</dd><dt>整える</dt><dd>発射位置を左右へ移動。ブロックを押して向きを変えよう。</dd><dt>合体</dt><dd>同じ数字同士が触れると、次の数字に変化。あふれる前に合体させよう。</dd></dl></div>
-<div class="info statrow"><div><label>投擲数</label><strong id="shots">0</strong></div><div><label>最大連鎖</label><strong id="combo">0</strong></div></div>
-</section>
-</main>
-<div id="over" class="overlay" hidden><div class="modal"><span class="eyebrow">GAME OVER</span><h1>つぎは、もっと。</h1><p>今回のスコア</p><strong id="finalScore">0</strong><p id="result"></p><button id="again" class="fire">もう一度遊ぶ</button></div></div>
-<script src="physics.js?v=01"></script><script src="audio.js?v=01"></script><script src="game.js?v=01"></script>
-</body></html>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111b26"><title>PINBALL LAB — Ver.0.1</title><link rel="stylesheet" href="style.css?v=pin01"></head><body>
+<main class="app"><header><div class="logo"><span class="logo-mark">●</span><div><h1>PINBALL <em>LAB</em></h1><small>Ver.0.1</small></div></div><div class="header-buttons"><button id="sound" aria-label="効果音を切り替える" aria-pressed="true">♪ ON</button><button id="reset" aria-label="新しい盤面でリスタート">↻</button></div></header>
+<div class="layout"><section class="play"><div class="scores"><div><small>SCORE</small><strong id="score">0</strong></div><div><small>BEST</small><strong id="best">0</strong></div><div><small>BALL</small><strong id="ballCount">10<span> / 10</span></strong></div><div><small>介入</small><strong id="nudges">● ●</strong></div></div>
+<div class="board-wrap"><canvas id="board" width="400" height="632" aria-label="ピンボール盤面。発射台の球を引っ張って発射。落下中はタップで球を弾く。"></canvas><div class="end" id="end" hidden><p>GAME COMPLETE</p><h2 id="finalScore">0</h2><small id="record">TOTAL SCORE</small><button id="again">新しい盤面でもう一度</button><button id="retry">同じ盤面に挑戦</button></div></div>
+<div class="control"><div class="control-top"><span id="status" role="status">球を引っ張って発射</span><span id="shotScore">今回 +0</span></div><div class="launch-controls"><button id="left" aria-label="発射位置を左に移動">◀</button><input id="position" type="range" min="20" max="380" value="200" aria-label="発射位置"><button id="right" aria-label="発射位置を右に移動">▶</button><button id="fire" class="primary">発射</button></div><p class="tip">引いて離す / 落下中のタップで介入（2回）</p></div></section>
+<aside class="side"><div class="side-card"><h2>10球で、最高得点を。</h2><p>毎回変わる盤面で、狙いを定めて発射。跳ね返りを利用して高得点を狙おう。</p><div class="legend"><div><i class="peg">●</i><span>ピン</span><b>+10</b></div><div><i class="bumper">◎</i><span>バンパー</span><b>+30</b></div><div><i class="bar">▰</i><span>回転バー</span><b>反射</b></div><div><i class="warp">◉</i><span>ワープ</span><b>移動</b></div><div><i class="boost">↑</i><span>再発射</span><b>跳ね上げ</b></div></div></div><div class="side-card" id="historyCard"><h2>スコア履歴</h2><ol id="history"></ol></div><p class="keyboard">PC: ← → で位置調整 / Space で発射・上へ介入</p></aside></div></main>
+<script src="audio.js"></script><script src="physics.js?v=pin01"></script><script src="game.js?v=pin01"></script></body></html>
