@@ -1,47 +1,62 @@
-/* SOFT MERGE — original deformable quadrilateral physics, no external dependencies. */
-(function(root,factory){const api=factory();if(typeof module!=='undefined')module.exports=api;else root.Soft=api})(typeof globalThis!=='undefined'?globalThis:this,()=>{
+/* PINBALL LAB — original fixed-step circle / rotating capsule physics. */
+(function(root,factory){const api=factory();if(typeof module!=='undefined')module.exports=api;else root.Pinball=api})(typeof globalThis!=='undefined'?globalThis:this,()=>{
 'use strict';
-const W=360,H=570,LEFT=16,RIGHT=344,FLOOR=550,DANGER=130,LAUNCH_Y=57,DT=1/120,GRAVITY=430,MAX_LEVEL=30;
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),size=l=>Math.min(272,25*1.245**l),value=l=>2**(l+1);
-const colors=['#ffcc78','#b6deb5','#9ed1e7','#c1b3ed','#f3aba2','#e8b5d8','#9acdc5','#f5d49c','#a7afea','#ec9a7e','#91b6e7','#d3b0eb'];
-const center=b=>{let x=0,y=0;for(const p of b.p){x+=p.x;y+=p.y}return {x:x/4,y:y/4}};
-function createBody(id,l,x,y,vx=0,vy=0,angle=0){let s=size(l),r=s/2,c=Math.cos(angle),n=Math.sin(angle);let p=[[-r,-r],[r,-r],[r,r],[-r,r]].map(([a,b])=>{let xx=x+a*c-b*n,yy=y+a*n+b*c;return {x:xx,y:yy,px:xx-vx*DT,py:yy-vy*DT}});return {id,l,p,s,mass:s*s/625,age:0,danger:0}}
-function bounds(b){let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(let p of b.p){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}return {x0,x1,y0,y1}}
-function move(p,x,y,damp=.82){p.x+=x;p.y+=y;p.px+=x*damp;p.py+=y*damp}
-function shape(b,k=.32){const c=center(b),r=b.s/2,local=[[-r,-r],[r,-r],[r,r],[-r,r]];let d=0,a=0;for(let i=0;i<4;i++){let p=b.p[i],x=p.x-c.x,y=p.y-c.y,[u,v]=local[i];d+=x*u+y*v;a+=y*u-x*v}let len=Math.hypot(d,a)||1,cos=d/len,sin=a/len;if(len<1){cos=1;sin=0}for(let i=0;i<4;i++){let p=b.p[i],[u,v]=local[i],x=c.x+u*cos-v*sin,y=c.y+u*sin+v*cos;move(p,(x-p.x)*k,(y-p.y)*k,.95)}}
-function project(b,nx,ny){let min=Infinity,max=-Infinity;for(const p of b.p){let v=p.x*nx+p.y*ny;min=Math.min(min,v);max=Math.max(max,v)}return {min,max}}
-function overlap(a,b,ba=bounds(a),bb=bounds(b)){if(ba.x1<bb.x0||bb.x1<ba.x0||ba.y1<bb.y0||bb.y1<ba.y0)return null;let best=Infinity,axis=null;for(const q of [a,b])for(let i=0;i<4;i++){let p=q.p[i],r=q.p[(i+1)%4],dx=r.x-p.x,dy=r.y-p.y,len=Math.hypot(dx,dy);if(len<.01)continue;let nx=-dy/len,ny=dx/len,pa=project(a,nx,ny),pb=project(b,nx,ny),pos=pa.max-pb.min,neg=pb.max-pa.min;if(pos<0||neg<0)return null;let depth=Math.min(pos,neg);if(depth<best){best=depth;axis={nx:pos<=neg?nx:-nx,ny:pos<=neg?ny:-ny,depth}}}return axis}
-function collide(a,b,h){const {nx,ny,depth}=h;if(depth<.015)return;let ia=1/a.mass,ib=1/b.mass,da=Math.min(depth,Math.min(a.s,b.s)*.35)*.88*ia/(ia+ib),db=Math.min(depth,Math.min(a.s,b.s)*.35)*.88*ib/(ia+ib);
-const ma=project(a,nx,ny).max,mb=project(b,nx,ny).min;
-let ca=center(a),cb=center(b);
-for(const p of a.p){let proximity=clamp(1-(ma-p.x*nx-p.y*ny)/(a.s*.58),0,1);move(p,-nx*da*(.56+.7*proximity),-ny*da*(.56+.7*proximity))}
-for(const p of b.p){let proximity=clamp(1-(p.x*nx+p.y*ny-mb)/(b.s*.58),0,1);move(p,nx*db*(.56+.7*proximity),ny*db*(.56+.7*proximity))}
- // Contact friction: damp relative tangent, leave angular motion from unequal corner corrections.
-let avx=0,avy=0,bvx=0,bvy=0;for(let p of a.p){avx+=(p.x-p.px)/4;avy+=(p.y-p.py)/4}for(let p of b.p){bvx+=(p.x-p.px)/4;bvy+=(p.y-p.py)/4}
-let tangent=clamp((avx-bvx)*(-ny)+(avy-bvy)*nx,-3,3)*.035;for(let p of a.p){p.px+=-ny*tangent*ia/(ia+ib);p.py+=nx*tangent*ia/(ia+ib)}for(let p of b.p){p.px-= -ny*tangent*ib/(ia+ib);p.py-=nx*tangent*ib/(ia+ib)}
-}
-function walls(b){for(let p of b.p){if(p.x<LEFT){let v=p.x-p.px;p.x=LEFT;p.px=p.x+Math.min(0,v)*.20;p.py=p.y-(p.y-p.py)*.91}if(p.x>RIGHT){let v=p.x-p.px;p.x=RIGHT;p.px=p.x+Math.max(0,v)*.20;p.py=p.y-(p.y-p.py)*.91}if(p.y>FLOOR){let v=p.y-p.py;p.y=FLOOR;p.py=p.y+Math.max(0,v)*.14;p.px=p.x-(p.x-p.px)*.76}if(p.y<4){p.y=4;p.py=4}}}
-function randomLevel(max,rng){let cap=Math.min(4,Math.max(1,max-1));let v=rng(),l=0;while(l<cap&&v<.48){l++;v/=.48}return l}
-class Game{
- constructor(rng=Math.random){this.rng=rng;this.reset()}
- reset(){this.bodies=[];this.nextId=1;this.score=0;this.max=0;this.shots=0;this.combo=0;this.bestCombo=0;this.lastMerge=-99;this.time=0;this.cooldown=0;this.over=false;this.warning=0;this.events=[];this.choices=[0,1,0];this.selected=0}
- add(l,x,y,vx=0,vy=0,angle=0){let b=createBody(this.nextId++,l,x,y,vx,vy,angle);this.bodies.push(b);this.max=Math.max(this.max,l);return b}
- canShoot(x=W/2){if(this.over||this.cooldown>0||this.bodies.length>=120)return false;const s=size(this.choices[this.selected]);return !this.bodies.some(b=>{let q=bounds(b);return q.x1>x-s/2&&q.x0<x+s/2&&q.y1>LAUNCH_Y-s/2&&q.y0<LAUNCH_Y+s/2})}
- shoot(vx=0,vy=180,x=W/2){x=clamp(x,LEFT+size(this.choices[this.selected])/2,RIGHT-size(this.choices[this.selected])/2);if(!this.canShoot(x))return false;let l=this.choices[this.selected];this.add(l,x,LAUNCH_Y,clamp(vx,-480,480),clamp(vy,70,650));this.shots++;this.cooldown=.52;this.choices[this.selected]=randomLevel(this.max,this.rng);this.events.push({type:'shot',x,y:LAUNCH_Y,l});return true}
- merge(a,b){if(a.l!==b.l||a.l>=MAX_LEVEL)return false;let c=center(a),d=center(b),vx=0,vy=0;for(let p of [...a.p,...b.p]){vx+=(p.x-p.px)/(DT*8);vy+=(p.y-p.py)/(DT*8)}let l=a.l+1,r=size(l)/2,x=clamp((c.x+d.x)/2,LEFT+r,RIGHT-r),y=Math.min(FLOOR-r,(c.y+d.y)/2);let angle=Math.atan2(a.p[1].y-a.p[0].y,a.p[1].x-a.p[0].x)*.5;this.bodies=this.bodies.filter(p=>p!==a&&p!==b);this.add(l,x,y,clamp(vx,-200,200),clamp(vy-24,-100,200),angle);this.combo=this.time-this.lastMerge<1.25?this.combo+1:1;this.bestCombo=Math.max(this.bestCombo,this.combo);this.lastMerge=this.time;let points=value(l);this.score+=points;this.events.push({type:'merge',x,y,l,points,combo:this.combo});return true}
- step(){if(this.over)return;this.time+=DT;this.cooldown=Math.max(0,this.cooldown-DT);
- for(let b of this.bodies){b.age+=DT;for(let p of b.p){let vx=clamp((p.x-p.px)*.995,-7,7),vy=clamp((p.y-p.py)*.997,-8,8);p.px=p.x;p.py=p.y;p.x+=vx;p.y+=vy+GRAVITY*DT*DT}}
- const merged=new Set(),pairs=[];
- for(let it=0;it<7;it++){for(let b of this.bodies){shape(b,it===0?.48:.26);walls(b)}
- const ordered=this.bodies.map(b=>({b,q:bounds(b)})).sort((a,b)=>a.q.x0-b.q.x0);for(let i=0;i<ordered.length;i++){let {b:a,q:qa}=ordered[i];if(merged.has(a.id))continue;for(let j=i+1;j<ordered.length;j++){let {b,q:qb}=ordered[j];if(qb.x0>qa.x1+5)break;if(merged.has(b.id)||qb.y0>qa.y1+5||qb.y1<qa.y0-5)continue;let h=overlap(a,b);if(!h)continue;if(a.l===b.l&&a.l<MAX_LEVEL){merged.add(a.id);merged.add(b.id);pairs.push([a,b]);break}collide(a,b,h)}}}
- for(let [a,b] of pairs)this.merge(a,b);for(let b of this.bodies)walls(b);
- let alarm=0;for(let b of this.bodies){let q=bounds(b),vy=b.p.reduce((n,p)=>n+(p.y-p.py)/DT,0)/4;if(b.age>1.25&&q.y0<DANGER&&Math.abs(vy)<90)b.danger+=DT;else b.danger=Math.max(0,b.danger-DT*2);alarm=Math.max(alarm,b.danger)}
- this.warning=clamp(alarm/2.8,0,1);if(alarm>=2.8||this.bodies.length>=120){this.over=true;this.events.push({type:'over'})}
+const C={W:400,H:632,wall:12,ballR:7,launchY:42,dividerY:558,finishY:617,dt:1/180,gravity:380,topSpeed:850,balls:10,interventions:2,maxFlight:24,pockets:[10,50,100,300,100,50,10]};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hypot=Math.hypot;
+const rand=(rng,a,b)=>a+(b-a)*rng();
+const pocketX=i=>C.wall+(C.W-2*C.wall)*i/7;
+function seeded(n){return()=>{n=(n+0x6D2B79F5)|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function board(seed){
+ const rng=seeded(seed),b={pegs:[],bumpers:[],bars:[],portals:[],boosters:[]};
+ const reserved=[];
+ const add=(type,o)=>{o.id=type+'-'+b[type].length;b[type].push(o);reserved.push({x:o.x,y:o.y,r:o.clear||o.r});return o};
+ const free=(x,y,r)=>reserved.every(p=>hypot(x-p.x,y-p.y)>r+p.r+12);
+ // Distinct feature bands ensure each randomly generated board is playable.
+ add('bumpers',{x:rand(rng,84,140),y:rand(rng,158,183),r:21});
+ add('bumpers',{x:rand(rng,262,317),y:rand(rng,305,334),r:21});
+ add('bars',{x:rand(rng,265,300),y:rand(rng,132,163),r:5,len:64,clear:38,angle:rand(rng,0,Math.PI),omega:(rng()<.5?-1:1)*rand(rng,.9,1.5)});
+ add('bars',{x:rand(rng,95,140),y:rand(rng,352,388),r:5,len:64,clear:38,angle:rand(rng,0,Math.PI),omega:(rng()<.5?-1:1)*rand(rng,.9,1.5)});
+ add('portals',{x:rand(rng,70,112),y:rand(rng,257,285),r:15});
+ add('portals',{x:rand(rng,290,330),y:rand(rng,430,454),r:15});
+ add('boosters',{x:rand(rng,162,238),y:rand(rng,461,495),r:18});
+ for(let row=0;row<9;row++){
+  let cols=row%2?5:6;
+  for(let i=0;i<cols;i++){
+   const x=(row%2?65:40)+i*64+rand(rng,-7,7),y=95+row*48+rand(rng,-7,7);
+   if(x>25&&x<375&&free(x,y,5))add('pegs',{x,y,r:4.5});
+  }
  }
- drain(){return this.events.splice(0)}
+ return b;
 }
-function aimVector(dx,dy){ // Slingshot delta from pulled point to launcher; downward only.
- let mag=Math.hypot(dx,Math.max(18,dy));let speed=clamp(mag*5,150,650);return {vx:clamp(dx/mag*speed,-480,480),vy:Math.max(75,Math.max(18,dy)/mag*speed)}
+function launchVelocity(dx,dy){const p=clamp(hypot(dx,dy),0,105),len=hypot(dx,dy)||1,ax=clamp(-dx/len,-.92,.92),ay=Math.max(.32,-dy/len),n=hypot(ax,ay)||1,speed=150+p*5.5;return {vx:ax/n*speed,vy:ay/n*speed}}
+function bounce(ball,nx,ny,restitution,sx=0,sy=0){const dot=(ball.vx-sx)*nx+(ball.vy-sy)*ny;if(dot>=0)return false;ball.vx-=(1+restitution)*dot*nx;ball.vy-=(1+restitution)*dot*ny;return true}
+function circleHit(ball,o,e){let dx=ball.x-o.x,dy=ball.y-o.y,d=hypot(dx,dy),r=C.ballR+o.r;if(d>=r)return false;let nx=d>1e-8?dx/d:0,ny=d>1e-8?dy/d:-1;ball.x=o.x+nx*(r+.1);ball.y=o.y+ny*(r+.1);return bounce(ball,nx,ny,e)}
+function barHit(ball,o,t){const a=o.angle+o.omega*t,ux=Math.cos(a),uy=Math.sin(a),proj=clamp((ball.x-o.x)*ux+(ball.y-o.y)*uy,-o.len/2,o.len/2),cx=o.x+ux*proj,cy=o.y+uy*proj,dx=ball.x-cx,dy=ball.y-cy,d=hypot(dx,dy),r=C.ballR+o.r;if(d>=r)return false;const nx=d>1e-8?dx/d:-uy,ny=d>1e-8?dy/d:ux;ball.x=cx+nx*(r+.1);ball.y=cy+ny*(r+.1);return bounce(ball,nx,ny,.88,-o.omega*(cy-o.y),o.omega*(cx-o.x))}
+class Game{
+ constructor(seed=Date.now()>>>0){this.reset(seed)}
+ reset(seed){this.seed=seed>>>0;this.board=board(this.seed);this.score=0;this.used=0;this.state='ready';this.ball=null;this.left=C.interventions;this.time=0;this.shots=[];this.events=[];this.aimX=C.W/2;this.shotScore=0;this.lastPocket=null;this.endReason='';this.readyAt=0}
+ get remaining(){return C.balls-this.used}
+ emit(kind,x,y,points=0){this.events.push({kind,x,y,points})}
+ takeEvents(){return this.events.splice(0)}
+ launch(x,vx=0,vy=240){if(this.state!=='ready'||!this.remaining)return false;this.aimX=clamp(x,C.wall+C.ballR+1,C.W-C.wall-C.ballR-1);this.used++;this.left=C.interventions;this.shotScore=0;this.lastPocket=null;this.ball={x:this.aimX,y:C.launchY,vx:clamp(vx,-650,650),vy:clamp(vy,80,750),age:0,contacts:{},portalAt:-100,boostAt:-100,lowTime:0};this.state='flight';this.emit('launch',this.ball.x,this.ball.y);return true}
+ nudge(x,y){const b=this.ball;if(this.state!=='flight'||!b||!this.left)return false;let dx=b.x-x,dy=b.y-y,len=hypot(dx,dy);if(len<1){dx=0;dy=-1;len=1}b.vx+=dx/len*250;b.vy+=dy/len*250;this.left--;this.emit('nudge',b.x,b.y);return true}
+ points(b,o,n,kind){if(b.age-(b.contacts[o.id]??-100)<.4)return;b.contacts[o.id]=b.age;this.score+=n;this.shotScore+=n;this.emit(kind,o.x,o.y,n)}
+ finish(pocket,reason='pocket'){if(this.state!=='flight')return;const b=this.ball,n=pocket===null?0:C.pockets[pocket];this.score+=n;this.shotScore+=n;this.lastPocket=pocket;this.shots.push({score:this.shotScore,pocket,reason});this.endReason=reason;this.emit('pocket',b.x,b.y,n);this.ball=null;this.state=this.remaining?'settled':'over';this.readyAt=this.time+.7}
+ step(dt=C.dt){this.time+=dt;if(this.state==='settled'){if(this.time>=this.readyAt)this.state='ready';return}if(this.state!=='flight')return;
+ const b=this.ball;b.age+=dt;b.vy+=C.gravity*dt;const drag=Math.exp(-.12*dt);b.vx*=drag;b.vy*=drag;const speed=hypot(b.vx,b.vy);if(speed>C.topSpeed){b.vx*=C.topSpeed/speed;b.vy*=C.topSpeed/speed}b.x+=b.vx*dt;b.y+=b.vy*dt;
+ const left=C.wall+C.ballR,right=C.W-left;if(b.x<left){b.x=left;b.vx=Math.abs(b.vx)*.88}if(b.x>right){b.x=right;b.vx=-Math.abs(b.vx)*.88}if(b.y<C.ballR+5){b.y=C.ballR+5;b.vy=Math.abs(b.vy)*.84}
+ for(const o of this.board.pegs)if(circleHit(b,o,.72))this.points(b,o,10,'peg');
+ for(const o of this.board.bumpers)if(circleHit(b,o,.96)){const dx=b.x-o.x,dy=b.y-o.y,n=hypot(dx,dy)||1;b.vx+=dx/n*220;b.vy+=dy/n*220;this.points(b,o,30,'bumper')}
+ for(const o of this.board.bars)if(barHit(b,o,this.time))this.emit('bar',b.x,b.y);
+ if(b.age-b.portalAt>.9){const i=this.board.portals.findIndex(o=>hypot(b.x-o.x,b.y-o.y)<o.r);if(i>=0){const from=this.board.portals[i],to=this.board.portals[1-i];this.emit('warp',from.x,from.y);b.x=to.x;b.y=to.y+to.r+C.ballR+2;b.vy=Math.max(140,Math.abs(b.vy));b.portalAt=b.age;this.emit('warp',to.x,to.y)}}
+ for(const o of this.board.boosters)if(b.age-b.boostAt>1&&hypot(b.x-o.x,b.y-o.y)<o.r+C.ballR){b.vy=-520;b.vx+=(b.x-o.x)*7;b.boostAt=b.age;this.emit('boost',o.x,o.y)}
+ // Seven physical dividers; rounded tips bounce, vertical sides guide the ball.
+ for(let i=1;i<7;i++){const x=pocketX(i);if(b.y<C.dividerY-C.ballR-3)continue;if(b.y<C.dividerY){circleHit(b,{x,y:C.dividerY,r:2.5},.66)}else if(Math.abs(b.x-x)<C.ballR+2.5){const side=b.x<x?-1:b.x>x?1:(b.vx>0?-1:1);b.x=x+side*(C.ballR+2.6);if(b.vx*side<0)b.vx=-b.vx*.65}}
+ if(b.y>=C.finishY){this.finish(clamp(Math.floor((b.x-C.wall)/(C.W-2*C.wall)*7),0,6));return}
+ if(b.age>=C.maxFlight){this.finish(null,'timeout');return}
+ if(hypot(b.vx,b.vy)<20)b.lowTime+=dt;else b.lowTime=0;if(b.lowTime>.55){b.vx+=(b.x<C.W/2?1:-1)*80;b.vy+=35;b.lowTime=0}
+ }
 }
-return {W,H,LEFT,RIGHT,FLOOR,DANGER,LAUNCH_Y,DT,GRAVITY,colors,clamp,size,value,center,bounds,createBody,overlap,Game,aimVector};
+return {C,Game,board,seeded,launchVelocity,pocketX,circleHit,barHit};
 });
